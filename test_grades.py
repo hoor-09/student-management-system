@@ -1,4 +1,5 @@
 """Unit tests for grades. Run all tests with: python3 -m unittest -v"""
+
 import unittest
 
 import auth
@@ -7,13 +8,20 @@ import grades
 
 
 def new_db_with_student():
-    """Return (connection, student_id, lecturer_user_id) using an in-memory database."""
+    """Return (connection, student_id, lecturer_user_id), in memory."""
     conn = database.connect(":memory:")
     database.init_db(conn)
-    lecturer = auth.create_user(conn, "lect", "Lecturer@1", "lecturer", "Test Lecturer")
-    user = auth.create_user(conn, "stu", "Student@1", "student", "Test Student")
-    student = conn.execute("INSERT INTO students (user_id, course, email) VALUES (?, 'CS', 'stu@college.example')",
-                           (user,)).lastrowid
+    lecturer = auth.create_user(
+        conn, "lect", "Lecturer@1", "lecturer", "Test Lecturer"
+    )
+    user = auth.create_user(
+        conn, "stu", "Student@1", "student", "Test Student"
+    )
+    student = conn.execute(
+        "INSERT INTO students (user_id, course, email) "
+        "VALUES (?, 'CS', 'stu@college.example')",
+        (user,),
+    ).lastrowid
     conn.commit()
     return conn, student, lecturer
 
@@ -26,7 +34,7 @@ class TestGrades(unittest.TestCase):
         grades.set_grade(self.conn, self.student, "maths", "70", self.lecturer)
         rows = grades.get_grades(self.conn, self.student)
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["subject"], "Maths")      # tidied to title case
+        self.assertEqual(rows[0]["subject"], "Maths")  # tidied to title case
         self.assertEqual(rows[0]["mark"], 70)
 
     def test_saving_again_updates_instead_of_duplicating(self):
@@ -39,7 +47,9 @@ class TestGrades(unittest.TestCase):
     def test_invalid_marks_are_rejected(self):
         for bad in (-1, 101, "abc", ""):
             with self.assertRaises(ValueError):
-                grades.set_grade(self.conn, self.student, "Maths", bad, self.lecturer)
+                grades.set_grade(
+                    self.conn, self.student, "Maths", bad, self.lecturer
+                )
 
     def test_unknown_student_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -58,4 +68,3 @@ class TestGrades(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-    
