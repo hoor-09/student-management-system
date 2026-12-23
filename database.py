@@ -1,4 +1,5 @@
 """Data layer: SQLite connection and table creation."""
+
 import sqlite3
 
 DB_FILE = "sms.db"
@@ -9,7 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
     username      TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     salt          TEXT NOT NULL,
-    role          TEXT NOT NULL CHECK (role IN ('student', 'lecturer', 'admin')),
+    role          TEXT NOT NULL
+                  CHECK (role IN ('student', 'lecturer', 'admin')),
     full_name     TEXT NOT NULL
 );
 

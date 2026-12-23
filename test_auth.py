@@ -1,4 +1,5 @@
 """Unit tests for authentication. Run all tests with: python3 -m unittest -v"""
+
 import time
 import unittest
 
@@ -18,14 +19,19 @@ class TestAuth(unittest.TestCase):
         auth.create_user(self.conn, "sara", "Secret@1", "student", "Sara Test")
 
     def test_password_is_stored_hashed(self):
-        stored = self.conn.execute("SELECT password_hash FROM users WHERE username = 'sara'").fetchone()[0]
+        stored = self.conn.execute(
+            "SELECT password_hash FROM users WHERE username = 'sara'"
+        ).fetchone()[0]
         self.assertNotEqual(stored, "Secret@1")
-        self.assertEqual(len(stored), 64)          # SHA-256 digest in hex
+        self.assertEqual(len(stored), 64)  # SHA-256 digest in hex
 
     def test_same_password_gives_different_hashes(self):
         auth.create_user(self.conn, "sam", "Secret@1", "student", "Sam Test")
-        hashes = [row[0] for row in self.conn.execute("SELECT password_hash FROM users")]
-        self.assertEqual(len(set(hashes)), 2)      # different random salts
+        hashes = [
+            row[0]
+            for row in self.conn.execute("SELECT password_hash FROM users")
+        ]
+        self.assertEqual(len(set(hashes)), 2)  # different random salts
 
     def test_correct_login(self):
         user = auth.authenticate(self.conn, "sara", "Secret@1")
@@ -33,14 +39,18 @@ class TestAuth(unittest.TestCase):
         self.assertEqual(user["role"], "student")
 
     def test_wrong_password_is_rejected(self):
-        self.assertIsNone(auth.authenticate(self.conn, "sara", "wrong-password"))
+        self.assertIsNone(
+            auth.authenticate(self.conn, "sara", "wrong-password")
+        )
 
     def test_unknown_user_is_rejected(self):
         self.assertIsNone(auth.authenticate(self.conn, "nobody", "Secret@1"))
 
     def test_duplicate_username_is_rejected(self):
         with self.assertRaises(ValueError):
-            auth.create_user(self.conn, "sara", "Another@1", "student", "Other Sara")
+            auth.create_user(
+                self.conn, "sara", "Another@1", "student", "Other Sara"
+            )
 
     def test_short_password_is_rejected(self):
         with self.assertRaises(ValueError):

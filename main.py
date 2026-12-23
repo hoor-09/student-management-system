@@ -1,5 +1,8 @@
 """Student Management System (console prototype): user interface layer."""
+
 import getpass
+import sqlite3
+import sys
 
 import auth
 import database
@@ -12,16 +15,25 @@ REPORT_FILE = "class_report.csv"
 
 
 def login_screen(conn):
-    """Ask for credentials. Allow auth.MAX_ATTEMPTS tries. Return the user, or None."""
+    """Ask for credentials, allowing auth.MAX_ATTEMPTS tries.
+
+    Return the user, or None if every attempt failed.
+    """
     print("\n=== STUDENT MANAGEMENT SYSTEM: LOGIN ===")
     for attempt in range(1, auth.MAX_ATTEMPTS + 1):
         username = input("Username: ").strip()
         password = getpass.getpass("Password: ")
         user = auth.authenticate(conn, username, password)
         if user:
-            print(f"\nLogin successful. Welcome, {user['full_name']} ({user['role']}).")
+            print(
+                f"\nLogin successful. "
+                f"Welcome, {user['full_name']} ({user['role']})."
+            )
             return user
-        print(f"Invalid username or password. {auth.MAX_ATTEMPTS - attempt} attempt(s) left.")
+        print(
+            "Invalid username or password. "
+            f"{auth.MAX_ATTEMPTS - attempt} attempt(s) left."
+        )
     print("Too many failed attempts. Access denied.")
     return None
 
@@ -31,7 +43,10 @@ def print_students(rows):
     print(f"\n{'ID':<5}{'Name':<20}{'Course':<22}Email")
     print("-" * 72)
     for s in rows:
-        print(f"{s['student_id']:<5}{s['full_name']:<20}{s['course']:<22}{s['email']}")
+        print(
+            f"{s['student_id']:<5}{s['full_name']:<20}"
+            f"{s['course']:<22}{s['email']}"
+        )
 
 
 def print_grades(conn, student_id, name):
@@ -51,15 +66,20 @@ def print_grades(conn, student_id, name):
 
 
 def ask_student(conn):
-    """Show all students and ask for an ID. Return the chosen student, or None."""
+    """Show all students and ask for an ID.
+
+    Return the chosen student, or None.
+    """
     print_students(students.list_students(conn))
     choice = input("\nEnter student ID (or press Enter to cancel): ").strip()
     if not choice:
         return None
-    if choice.isdigit():
+    try:
         student = students.get_student(conn, int(choice))
-        if student:
-            return student
+    except ValueError:  # not a whole number, for example "abc" or "1.5"
+        student = None
+    if student:
+        return student
     print("Student not found.")
     return None
 
@@ -72,7 +92,9 @@ def record_grade(conn, user):
     subject = input("Subject: ")
     mark = input("Mark (0-100): ")
     try:
-        grades.set_grade(conn, student["student_id"], subject, mark, user["user_id"])
+        grades.set_grade(
+            conn, student["student_id"], subject, mark, user["user_id"]
+        )
         print("Grade saved.")
     except ValueError as error:
         print(f"Could not save grade: {error}")
@@ -88,7 +110,8 @@ def add_student_screen(conn):
             password=getpass.getpass("Temporary password: "),
             full_name=input("Full name: ").strip(),
             course=input("Course: "),
-            email=input("Email: "))
+            email=input("Email: "),
+        )
         print(f"Student added with ID {student_id}.")
     except ValueError as error:
         print(f"Could not add student: {error}")
@@ -99,8 +122,14 @@ def update_profile_screen(conn):
     student = ask_student(conn)
     if student is None:
         return
-    course = input(f"New course [{student['course']}] (Enter to keep): ").strip() or None
-    email = input(f"New email [{student['email']}] (Enter to keep): ").strip() or None
+    course = (
+        input(f"New course [{student['course']}] (Enter to keep): ").strip()
+        or None
+    )
+    email = (
+        input(f"New email [{student['email']}] (Enter to keep): ").strip()
+        or None
+    )
     try:
         students.update_profile(conn, student["student_id"], course, email)
         print("Profile updated.")
@@ -117,20 +146,40 @@ def show_class_report(conn):
     print("-" * 62)
     for r in rows:
         average = "-" if r["average"] is None else f"{r['average']:.1f}"
-        print(f"{r['student_id']:<5}{r['name']:<20}{r['course']:<22}{average:>6}  {r['result']}")
+        print(
+            f"{r['student_id']:<5}{r['name']:<20}{r['course']:<22}"
+            f"{average:>6}  {r['result']}"
+        )
     if totals["graded"]:
-        print(f"\nStudents: {totals['students']} | Passed: {totals['passed']} | "
-              f"Failed: {totals['failed']} | Pass rate: {totals['pass_rate']:.1f}%")
+        print(
+            f"\nStudents: {totals['students']} | Passed: {totals['passed']} | "
+            f"Failed: {totals['failed']} | "
+            f"Pass rate: {totals['pass_rate']:.1f}%"
+        )
         print(f"Class average: {totals['class_average']:.1f}")
-        print(f"Highest: {totals['highest']['name']} ({totals['highest']['average']:.1f}) | "
-              f"Lowest: {totals['lowest']['name']} ({totals['lowest']['average']:.1f})")
-    if input("\nExport this report to a CSV file? (y/n): ").strip().lower() == "y":
-        reports.export_report_csv(rows, REPORT_FILE)
-        print(f"Report saved to {REPORT_FILE}")
+        highest, lowest = totals["highest"], totals["lowest"]
+        print(
+            f"Highest: {highest['name']} ({highest['average']:.1f}) | "
+            f"Lowest: {lowest['name']} ({lowest['average']:.1f})"
+        )
+    if (
+        input("\nExport this report to a CSV file? (y/n): ").strip().lower()
+        == "y"
+    ):
+        try:
+            reports.export_report_csv(rows, REPORT_FILE)
+            print(f"Report saved to {REPORT_FILE}")
+        except OSError as error:
+            print(f"Could not save the report: {error.strerror}.")
 
 
 def student_menu(conn, user):
+    """Menu for a student: view their own profile and grades."""
     student = students.get_student_by_user(conn, user["user_id"])
+    if student is None:
+        print("No student profile is linked to this account.")
+        print("Please contact an administrator.")
+        return
     while True:
         print("\n--- STUDENT MENU ---")
         print("1. View my profile")
@@ -148,6 +197,7 @@ def student_menu(conn, user):
 
 
 def lecturer_menu(conn, user):
+    """Menu for a lecturer: students, grades and the class report."""
     while True:
         print("\n--- LECTURER MENU ---")
         print("1. View all students")
@@ -173,6 +223,7 @@ def lecturer_menu(conn, user):
 
 
 def admin_menu(conn, user):
+    """Menu for an administrator: add and update students, class report."""
     while True:
         print("\n--- ADMINISTRATOR MENU ---")
         print("1. View all students")
@@ -195,20 +246,37 @@ def admin_menu(conn, user):
             print("Please choose 1, 2, 3, 4 or 5.")
 
 
-MENUS = {"student": student_menu, "lecturer": lecturer_menu, "admin": admin_menu}
+MENUS = {
+    "student": student_menu,
+    "lecturer": lecturer_menu,
+    "admin": admin_menu,
+}
 
 
-def main():
-    conn = database.connect()
-    database.init_db(conn)
-    if seed_data.seed_demo_data(conn):
-        print("Demo accounts created (see README).")
-    user = login_screen(conn)
-    if user:
-        MENUS[user["role"]](conn, user)
-        print("Logged out. Goodbye.")
-    conn.close()
+def main(db_path=database.DB_FILE):
+    """Run the application. Return 0 on a normal exit and 1 on an error."""
+    try:
+        conn = database.connect(db_path)
+    except sqlite3.Error as error:
+        print(f"Error: could not open the database: {error}.")
+        return 1
+    try:
+        database.init_db(conn)
+        if seed_data.seed_demo_data(conn):
+            print("Demo accounts created (see README).")
+        user = login_screen(conn)
+        if user:
+            MENUS[user["role"]](conn, user)
+            print("Logged out. Goodbye.")
+    except (EOFError, KeyboardInterrupt):
+        print("\nInput ended. Goodbye.")
+    except sqlite3.Error as error:
+        print(f"Database error: {error}.")
+        return 1
+    finally:
+        conn.close()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
